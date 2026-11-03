@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(elevator_core
     src/generator.cpp
+    src/brains/nearestBrain.cpp
 )
 
 target_include_directories(elevator_core PUBLIC src)
