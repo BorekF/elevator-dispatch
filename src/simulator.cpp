@@ -23,6 +23,8 @@ void Simulator::exchangePassengers(int elevatorIndex){
         [&elevator](const Request &request){
             return request.endFloor == elevator.currentFloor;
         });
+    
+    // passengersWaiting is in id order, so lowest id boards first
     for(Request &request : elevator.passengersWaiting){
         if(request.startFloor == elevator.currentFloor && static_cast<int>(elevator.passengersInside.size()) < simulationState.buildingParams.capacity){
             tripRecords[request.id].boardingTime = simulationState.currentTime;

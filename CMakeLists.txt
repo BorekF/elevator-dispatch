@@ -19,3 +19,5 @@ target_compile_options(elevator_core PUBLIC
 
 add_executable(gen src/main.cpp)
 target_link_libraries(gen PRIVATE elevator_core)
+add_executable(scenarios src/scenarios.cpp)
+target_link_libraries(scenarios PRIVATE elevator_core)
