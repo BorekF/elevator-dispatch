@@ -64,7 +64,7 @@ void Simulator::applyTarget(int elevatorIndex, std::optional<int> targetFloor) {
     }
 }
 
-std::vector<TripRecord> Simulator::run() {
+SimulationResult Simulator::run() {
     while (true) {
         TimeMs firstPersonTime = INF_TIME;
         if (nextRequestIndex < requests.size()) {
@@ -116,5 +116,5 @@ std::vector<TripRecord> Simulator::run() {
             }
         }
     }
-    return tripRecords;
+    return {.status = SimulationStatus::OK, .records = tripRecords};
 }

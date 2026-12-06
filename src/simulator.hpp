@@ -1,6 +1,7 @@
 #pragma once
 #include "brain.hpp"
 #include "request.hpp"
+#include "simulationResult.hpp"
 #include "simulationState.hpp"
 #include "tripRecord.hpp"
 #include <vector>
@@ -9,7 +10,7 @@ class Simulator {
     public:
         Simulator(const BuildingParams &buildingParams, Brain &brain,
                   const std::vector<Request> &requests);
-        std::vector<TripRecord> run();
+        [[nodiscard]] SimulationResult run();
 
     private:
         SimulationState simulationState;
