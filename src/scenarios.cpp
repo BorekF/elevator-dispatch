@@ -4,8 +4,11 @@
 #include "simulationResult.hpp"
 #include "simulator.hpp"
 #include "tripRecord.hpp"
+#include <functional>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 struct Scenario {
@@ -13,10 +16,55 @@ struct Scenario {
         BuildingParams building;
         std::vector<Request> requests;
         SimulationResult expected;
+        std::function<std::unique_ptr<Brain>()> makeBrain = [] {
+            return std::make_unique<NearestBrain>();
+        };
+};
+
+// brain that never assigns destination to elevators - should lead to starvation
+class IdleBrain : public Brain {
+    public:
+        int assignElevator(const Request &, const SimulationState &) override {
+            return 0;
+        }
+        std::optional<int> chooseTarget(int, const SimulationState &) override {
+            return std::nullopt;
+        }
+};
+
+// brain that assigns elevators to the current floor and never moves them - should lead to time
+// limit
+class StuckBrain : public Brain {
+    public:
+        int assignElevator(const Request &, const SimulationState &) override {
+            return 0;
+        }
+        std::optional<int> chooseTarget(int elevatorIndex,
+                                        const SimulationState &simulationState) override {
+            return simulationState.elevators[elevatorIndex].currentFloor;
+        }
+};
+
+// brain that patrols between floor 0 and 1 when there are no requests, to avoid starvation
+class PatrolBrain : public NearestBrain {
+    public:
+        std::optional<int> chooseTarget(int elevatorIndex,
+                                        const SimulationState &simulationState) override {
+            std::optional<int> targetFloor =
+                NearestBrain::chooseTarget(elevatorIndex, simulationState);
+            if (targetFloor != std::nullopt) {
+                return targetFloor;
+            }
+            const ElevatorState &elevator = simulationState.elevators[elevatorIndex];
+            if (elevator.currentFloor == 0) {
+                return 1;
+            }
+            return 0;
+        }
 };
 
 void printSimulationResult(const SimulationResult &result, std::ostream &os) {
-    os << "status=" << static_cast<int>(result.status) << "\n";
+    os << "status=" << toString(result.status) << "\n";
     for (const TripRecord &record : result.records) {
         os << "id=" << record.id << " boardingTime=" << record.boardingTime
            << " exitTime=" << record.exitTime << " elevatorId=" << record.elevatorId << "\n";
@@ -24,8 +72,8 @@ void printSimulationResult(const SimulationResult &result, std::ostream &os) {
 }
 
 bool runScenario(const Scenario &scenario) {
-    NearestBrain brain;
-    Simulator simulator(scenario.building, brain, scenario.requests);
+    std::unique_ptr<Brain> brain = scenario.makeBrain();
+    Simulator simulator(scenario.building, *brain, scenario.requests);
     SimulationResult actual = simulator.run();
     if (actual != scenario.expected) {
         std::cerr << "Scenario " << scenario.name << " failed\n";
@@ -98,6 +146,29 @@ int main() {
          .requests = {{.id = 0, .showUpTime = 0, .startFloor = 0, .endFloor = 1}},
          .expected =
              {.records = {{.id = 0, .boardingTime = 0, .exitTime = 6500, .elevatorId = 0}}}},
+        // elevator never moves, nothing else happens: the loop ends on its own
+        // with the person still waiting
+        {.name = "idle brain: starvation",
+         .building = {.floors = 5, .elevators = 1},
+         .requests = {{.id = 0, .showUpTime = 0, .startFloor = 0, .endFloor = 2}},
+         .expected = {.status = SimulationStatus::STARVATION,
+                      .records = {{.id = 0, .elevatorId = 0}}},
+         .makeBrain = [] { return std::make_unique<IdleBrain>(); }},
+        // doors open and close on floor 0 forever, the person waits on floor 2:
+        // the loop would never end without the time limit
+        {.name = "stuck brain: time limit",
+         .building = {.floors = 5, .elevators = 1},
+         .requests = {{.id = 0, .showUpTime = 0, .startFloor = 2, .endFloor = 0}},
+         .expected = {.status = SimulationStatus::TIME_LIMIT,
+                      .records = {{.id = 0, .elevatorId = 0}}},
+         .makeBrain = [] { return std::make_unique<StuckBrain>(); }},
+        // everyone is delivered at 8000, then the elevator keeps moving forever:
+        // the simulation must end with OK, not hit the time limit
+        {.name = "patrol brain: ends when everyone is delivered",
+         .building = {.floors = 5, .elevators = 1},
+         .requests = {{.id = 0, .showUpTime = 0, .startFloor = 0, .endFloor = 2}},
+         .expected = {.records = {{.id = 0, .boardingTime = 0, .exitTime = 8000, .elevatorId = 0}}},
+         .makeBrain = [] { return std::make_unique<PatrolBrain>(); }},
     };
 
     int failed = 0;
