@@ -1,6 +1,8 @@
 #include "simulator.hpp"
 #include <cassert>
 
+constexpr TimeMs MAX_TIME_AFTER_LAST_REQUEST = 3'600'000; // 1 hour
+
 Simulator::Simulator(const BuildingParams &buildingParams, Brain &brain,
                      const std::vector<Request> &requests)
     : brain(brain), requests(requests) {
@@ -12,6 +14,7 @@ Simulator::Simulator(const BuildingParams &buildingParams, Brain &brain,
         assert(requests[i].id == static_cast<int>(i));
         tripRecords[i].id = static_cast<int>(i);
     }
+    timeLimit = requests.empty() ? 0 : requests.back().showUpTime + MAX_TIME_AFTER_LAST_REQUEST;
 }
 
 void Simulator::exchangePassengers(int elevatorIndex) {
@@ -19,6 +22,7 @@ void Simulator::exchangePassengers(int elevatorIndex) {
     for (Request &request : elevator.passengersInside) {
         if (request.endFloor == elevator.currentFloor) {
             tripRecords[request.id].exitTime = simulationState.currentTime;
+            deliveredCount++;
         }
     }
     std::erase_if(elevator.passengersInside, [&elevator](const Request &request) {
@@ -66,6 +70,9 @@ void Simulator::applyTarget(int elevatorIndex, std::optional<int> targetFloor) {
 
 SimulationResult Simulator::run() {
     while (true) {
+        if (deliveredCount == requests.size()) {
+            break;
+        }
         TimeMs firstPersonTime = INF_TIME;
         if (nextRequestIndex < requests.size()) {
             firstPersonTime = requests[nextRequestIndex].showUpTime;
@@ -80,7 +87,10 @@ SimulationResult Simulator::run() {
         TimeMs nextEventTime =
             std::min(firstPersonTime, simulationState.elevators[firstElevatorIndex].nextEventMs);
         if (nextEventTime == INF_TIME) {
-            break;
+            return {.status = SimulationStatus::STARVATION, .records = tripRecords};
+        }
+        if (nextEventTime > timeLimit) {
+            return {.status = SimulationStatus::TIME_LIMIT, .records = tripRecords};
         }
         simulationState.currentTime = nextEventTime;
         if (firstPersonTime <= simulationState.elevators[firstElevatorIndex].nextEventMs) {

@@ -17,6 +17,8 @@ class Simulator {
         Brain &brain;
         std::vector<Request> requests;
         size_t nextRequestIndex = 0;
+        size_t deliveredCount = 0;
+        TimeMs timeLimit = 0;
         std::vector<TripRecord> tripRecords;
         void applyTarget(int elevatorIndex, std::optional<int> targetFloor);
         void exchangePassengers(int elevatorIndex);
