@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cassert>
 #include <optional>
+#include <ostream>
 #include <vector>
 
 Stats computeStats(std::vector<TimeMs> values) {
@@ -36,4 +37,8 @@ std::optional<Metrics> computeMetrics(const std::vector<Request> &requests,
         totalTimes.push_back(totalTime);
     }
     return Metrics{computeStats(waitTimes), computeStats(totalTimes)};
+}
+
+void printStats(const Stats &stats, std::ostream &os) {
+    os << "mean=" << stats.mean << " p95=" << stats.p95 << " max=" << stats.max << "\n";
 }

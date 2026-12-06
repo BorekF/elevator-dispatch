@@ -18,7 +18,7 @@ target_compile_options(elevator_core PUBLIC
     -Wall -Wextra -Wpedantic -Wconversion
 )
 
-add_executable(gen src/main.cpp)
-target_link_libraries(gen PRIVATE elevator_core)
+add_executable(simulate src/main.cpp)
+target_link_libraries(simulate PRIVATE elevator_core)
 add_executable(scenarios src/scenarios.cpp)
 target_link_libraries(scenarios PRIVATE elevator_core)

@@ -3,6 +3,7 @@
 #include "simulationResult.hpp"
 #include "types.hpp"
 #include <optional>
+#include <ostream>
 #include <vector>
 
 struct Stats {
@@ -23,3 +24,5 @@ Stats computeStats(std::vector<TimeMs> values);
 
 std::optional<Metrics> computeMetrics(const std::vector<Request> &requests,
                                       const SimulationResult &result);
+
+void printStats(const Stats &stats, std::ostream &os);

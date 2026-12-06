@@ -89,10 +89,6 @@ bool runScenario(const Scenario &scenario) {
     return true;
 }
 
-void printStats(const Stats &stats, std::ostream &os) {
-    os << "mean=" << stats.mean << " p95=" << stats.p95 << " max=" << stats.max << "\n";
-}
-
 struct StatsCase {
         std::string name;
         std::vector<TimeMs> values;
