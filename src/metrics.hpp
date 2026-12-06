@@ -1,0 +1,23 @@
+#pragma once
+#include "request.hpp"
+#include "simulationResult.hpp"
+#include "types.hpp"
+#include <optional>
+#include <vector>
+
+struct Stats {
+        double mean;
+        // p95 is the smallest value that is greater than or equal to 95% of the values
+        TimeMs p95;
+        TimeMs max;
+};
+
+struct Metrics {
+        Stats waitTime;
+        Stats totalTime;
+};
+
+Stats computeStats(std::vector<TimeMs> values);
+
+std::optional<Metrics> computeMetrics(const std::vector<Request> &requests,
+                                      const SimulationResult &result);

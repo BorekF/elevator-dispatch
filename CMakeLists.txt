@@ -10,6 +10,7 @@ add_library(elevator_core
     src/generator.cpp
     src/brains/nearestBrain.cpp
     src/simulator.cpp
+    src/metrics.cpp
 )
 
 target_include_directories(elevator_core PUBLIC src)
