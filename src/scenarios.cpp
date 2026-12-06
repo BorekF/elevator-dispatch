@@ -1,5 +1,6 @@
 #include "brains/nearestBrain.hpp"
 #include "buildingParams.hpp"
+#include "metrics.hpp"
 #include "request.hpp"
 #include "simulationResult.hpp"
 #include "simulator.hpp"
@@ -82,6 +83,31 @@ bool runScenario(const Scenario &scenario) {
         std::cerr << "\n";
         std::cerr << "Actual:\n";
         printSimulationResult(actual, std::cerr);
+        std::cerr << "\n";
+        return false;
+    }
+    return true;
+}
+
+void printStats(const Stats &stats, std::ostream &os) {
+    os << "mean=" << stats.mean << " p95=" << stats.p95 << " max=" << stats.max << "\n";
+}
+
+struct StatsCase {
+        std::string name;
+        std::vector<TimeMs> values;
+        Stats expected;
+};
+
+bool runStatsCase(const StatsCase &statsCase) {
+    Stats actual = computeStats(statsCase.values);
+    if (actual != statsCase.expected) {
+        std::cerr << "Stats case " << statsCase.name << " failed\n";
+        std::cerr << "Expected:\n";
+        printStats(statsCase.expected, std::cerr);
+        std::cerr << "\n";
+        std::cerr << "Actual:\n";
+        printStats(actual, std::cerr);
         std::cerr << "\n";
         return false;
     }
@@ -171,6 +197,16 @@ int main() {
          .makeBrain = [] { return std::make_unique<PatrolBrain>(); }},
     };
 
+    std::vector<StatsCase> statsCases = {
+        {.name = "stats: no values", .values = {}, .expected = {.mean = 0.0, .p95 = 0, .max = 0}},
+        {.name = "stats: single value",
+         .values = {5},
+         .expected = {.mean = 5.0, .p95 = 5, .max = 5}},
+        {.name = "stats: unsorted input",
+         .values = {30, 10, 20},
+         .expected = {.mean = 20.0, .p95 = 30, .max = 30}},
+    };
+
     int failed = 0;
     for (const Scenario &scenario : scenarios) {
         bool passed = runScenario(scenario);
@@ -179,8 +215,15 @@ int main() {
             failed++;
         }
     }
+    for (const StatsCase &statsCase : statsCases) {
+        bool passed = runStatsCase(statsCase);
+        std::cout << (passed ? "PASS  " : "FAIL  ") << statsCase.name << "\n";
+        if (!passed) {
+            failed++;
+        }
+    }
 
-    int total = static_cast<int>(scenarios.size());
+    int total = static_cast<int>(scenarios.size() + statsCases.size());
     std::cout << "\n" << total - failed << "/" << total << " passed\n";
     return failed == 0 ? 0 : 1;
 }

@@ -10,6 +10,8 @@ struct Stats {
         // p95 is the smallest value that is greater than or equal to 95% of the values
         TimeMs p95;
         TimeMs max;
+
+        bool operator==(const Stats &other) const = default;
 };
 
 struct Metrics {
