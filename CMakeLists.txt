@@ -11,6 +11,8 @@ add_library(elevator_core
     src/brains/nearestBrain.cpp
     src/simulator.cpp
     src/metrics.cpp
+    src/brains/collectiveBrain.cpp
+    src/brains/lookTarget.cpp
 )
 
 target_include_directories(elevator_core PUBLIC src)
