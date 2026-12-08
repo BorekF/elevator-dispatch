@@ -13,6 +13,8 @@ add_library(elevator_core
     src/metrics.cpp
     src/brains/collectiveBrain.cpp
     src/brains/lookTarget.cpp
+    src/brains/etaEstimate.cpp
+    src/brains/etaBrain.cpp
 )
 
 target_include_directories(elevator_core PUBLIC src)
