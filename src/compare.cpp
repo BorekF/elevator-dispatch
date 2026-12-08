@@ -5,6 +5,8 @@
 #include "metrics.hpp"
 #include "simulator.hpp"
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <optional>
@@ -12,6 +14,7 @@
 #include <vector>
 
 constexpr uint32_t SEEDS = 30;
+constexpr double LOADS[] = {1, 2, 3, 4, 5, 6, 8, 10}; // people per minute
 
 void printMetricsCsv(const Metrics &metrics, std::ostream &os) {
     os << metrics.waitTime.mean / 1000.0 << "," << metrics.waitTime.p95 / 1000.0 << ","
@@ -19,40 +22,99 @@ void printMetricsCsv(const Metrics &metrics, std::ostream &os) {
        << metrics.totalTime.p95 / 1000.0 << "," << metrics.totalTime.max / 1000.0;
 }
 
-void runAndPrintCase(std::string_view brainName, Brain &brain, uint32_t seed,
+// Sums over seeds for one (brain, load), used for the console summary
+struct Summary {
+        double waitMean = 0;
+        double waitP95 = 0;
+        double totalMean = 0;
+        int okRuns = 0;
+        int failedRuns = 0;
+};
+
+void addToSummary(Summary &summary, const std::optional<Metrics> &metrics) {
+    if (!metrics) {
+        summary.failedRuns++;
+        return;
+    }
+    summary.waitMean += metrics->waitTime.mean / 1000.0;
+    summary.waitP95 += metrics->waitTime.p95 / 1000.0;
+    summary.totalMean += metrics->totalTime.mean / 1000.0;
+    summary.okRuns++;
+}
+
+void printSummaryCase(std::string_view brainName, double peoplePerMinute, const Summary &summary,
+                     std::ostream &os) {
+    os << std::setw(5) << peoplePerMinute << "  "
+       << std::left << std::setw(12) << brainName << std::right;
+    if (summary.okRuns > 0) {
+        os << std::setw(8) << summary.waitMean / summary.okRuns << std::setw(9)
+           << summary.waitP95 / summary.okRuns << std::setw(9)
+           << summary.totalMean / summary.okRuns;
+    } else {
+        os << std::setw(8) << "-" << std::setw(9) << "-" << std::setw(9) << "-";
+    }
+    os << std::setw(8) << summary.failedRuns << "\n";
+}
+
+std::optional<Metrics> runAndPrintCase(std::string_view brainName, Brain &brain, uint32_t seed,
                      double peoplePerMinute, const std::vector<Request> &requests,
-                     const BuildingParams &buildingParams) {
+                     const BuildingParams &buildingParams, std::ostream &os) {
     Simulator simulator(buildingParams, brain, requests);
     SimulationResult result = simulator.run();
     std::optional<Metrics> metrics = computeMetrics(requests, result);
 
-    std::cout << brainName << "," << seed << "," << peoplePerMinute << ","
-              << toString(result.status) << "," << requests.size() << ",";
+    os << brainName << "," << seed << "," << std::defaultfloat << peoplePerMinute << std::fixed
+       << "," << toString(result.status) << "," << requests.size() << ",";
     if (metrics) {
-        printMetricsCsv(*metrics, std::cout);
+        printMetricsCsv(*metrics, os);
     } else {
-        std::cout << ",,,,,";
+        os << ",,,,,";
     }
-    std::cout << "\n";
+    os << "\n";
+    return metrics;
 }
 
 int main() {
+    std::filesystem::create_directories("results");
+    std::ofstream csv("results/compare.csv");
+    if (!csv) {
+        std::cerr << "Cannot open results/compare.csv\n";
+        return 1;
+    }
+
     BuildingParams buildingParams;
     GeneratorParams params{.peoplePerMinute = 3, .simulationLength = 10'800'000}; // 3 hours
 
-    std::cout << std::fixed << std::setprecision(3);
-    std::cout << "brain,seed,peoplePerMinute,status,requests,"
-                 "waitMean,waitP95,waitMax,totalMean,totalP95,totalMax\n";
+    csv << std::fixed << std::setprecision(3);
+    csv << "brain,seed,peoplePerMinute,status,requests,"
+           "waitMean,waitP95,waitMax,totalMean,totalP95,totalMax\n";
 
-    for (uint32_t seed = 1; seed <= SEEDS; seed++) {
-        std::vector<Request> requests = generateRequests(seed, params, buildingParams);
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << "Mean over " << SEEDS << " seeds, times in seconds\n";
+    std::cout << " load  brain           wait  waitP95    total  failed\n";
 
-        NearestBrain nearest;
-        CollectiveBrain collective;
-        EtaBrain eta;
-        runAndPrintCase("Nearest", nearest, seed, params.peoplePerMinute, requests, buildingParams);
-        runAndPrintCase("Collective", collective, seed, params.peoplePerMinute, requests,
-                        buildingParams);
-        runAndPrintCase("ETA", eta, seed, params.peoplePerMinute, requests, buildingParams);
+    for (double peoplePerMinute : LOADS) {
+        params.peoplePerMinute = peoplePerMinute;
+        Summary nearestSummary;
+        Summary collectiveSummary;
+        Summary etaSummary;
+        for (uint32_t seed = 1; seed <= SEEDS; seed++) {
+            std::vector<Request> requests = generateRequests(seed, params, buildingParams);
+
+            NearestBrain nearest;
+            CollectiveBrain collective;
+            EtaBrain eta;
+            addToSummary(nearestSummary, runAndPrintCase("Nearest", nearest, seed, peoplePerMinute,
+                                                         requests, buildingParams, csv));
+            addToSummary(collectiveSummary,
+                         runAndPrintCase("Collective", collective, seed, peoplePerMinute,
+                                         requests, buildingParams, csv));
+            addToSummary(etaSummary, runAndPrintCase("ETA", eta, seed, peoplePerMinute, requests,
+                                                     buildingParams, csv));
+        }
+        printSummaryCase("Nearest", peoplePerMinute, nearestSummary, std::cout);
+        printSummaryCase("Collective", peoplePerMinute, collectiveSummary, std::cout);
+        printSummaryCase("ETA", peoplePerMinute, etaSummary, std::cout);
     }
+    std::cout << "Results written to results/compare.csv\n";
 }
