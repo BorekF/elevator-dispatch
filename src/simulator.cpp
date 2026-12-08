@@ -17,6 +17,7 @@ Simulator::Simulator(const BuildingParams &buildingParams, Brain &brain,
     timeLimit = requests.empty() ? 0 : requests.back().showUpTime + MAX_TIME_AFTER_LAST_REQUEST;
 }
 
+// Elevator drops off passengers and pick up new ones
 void Simulator::exchangePassengers(int elevatorIndex) {
     ElevatorState &elevator = simulationState.elevators[elevatorIndex];
     for (Request &request : elevator.passengersInside) {
@@ -44,6 +45,7 @@ void Simulator::exchangePassengers(int elevatorIndex) {
     });
 }
 
+// Updates elevator state based on the target floor.
 void Simulator::applyTarget(int elevatorIndex, std::optional<int> targetFloor) {
     ElevatorState &elevator = simulationState.elevators[elevatorIndex];
     assert(targetFloor == std::nullopt ||
