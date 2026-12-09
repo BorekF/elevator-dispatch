@@ -29,14 +29,18 @@ std::optional<Metrics> computeMetrics(const std::vector<Request> &requests,
     }
     std::vector<TimeMs> waitTimes;
     std::vector<TimeMs> totalTimes;
+    TimeMs lastExit = 0;
     for (const TripRecord &record : result.records) {
         const Request &request = requests[record.id];
         TimeMs waitTime = record.boardingTime - request.showUpTime;
         TimeMs totalTime = record.exitTime - request.showUpTime;
         waitTimes.push_back(waitTime);
         totalTimes.push_back(totalTime);
+        if (record.exitTime > lastExit) {
+            lastExit = record.exitTime;
+        }
     }
-    return Metrics{computeStats(waitTimes), computeStats(totalTimes)};
+    return Metrics{computeStats(waitTimes), computeStats(totalTimes), lastExit};
 }
 
 void printStats(const Stats &stats, std::ostream &os) {

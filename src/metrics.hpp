@@ -18,6 +18,9 @@ struct Stats {
 struct Metrics {
         Stats waitTime;
         Stats totalTime;
+        // Time when the last person left an elevator. Together with the number of requests it
+        // tells how many people per minute the elevators really delivered
+        TimeMs lastExit;
 };
 
 Stats computeStats(std::vector<TimeMs> values);
